@@ -29,6 +29,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Configure Pages
         uses: actions/configure-pages@v5   # enables Pages (source = Actions) on first run
+        with:
+          enablement: true
       - name: Upload site/ as the Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
