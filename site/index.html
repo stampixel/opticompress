@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>opticompress — optical context compression for Claude Code</title>
+  <meta name="description" content="A local proxy that renders bulky Claude Code context into dense images — but only when a measured token gate says the pixels genuinely cost less than the text.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- 1. Fixed nav -->
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="logo" href="#top">opticompress</a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#overview">Overview</a>
+        <a href="#how">How it works</a>
+        <a href="#results">Results</a>
+        <a href="#cite">Cite</a>
+        <a href="https://github.com/stampixel/opticompress" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="content" id="top">
+
+    <!-- 2. Hero -->
+    <section class="hero">
+      <p class="eyebrow">Optical context compression · Claude Code</p>
+      <p class="hero-hook">62,593 characters &rarr; one 3,312-token image.</p>
+      <h1>opticompress</h1>
+      <p class="hero-sub">
+        A local proxy that renders bulky Claude Code context into dense images so the
+        model reads pixels instead of text tokens — but only when a measured token
+        gate proves the pixels genuinely cost less.
+      </p>
+
+      <figure class="code">
+        <figcaption class="code-head">
+          <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="code-label">shell</span>
+        </figcaption>
+        <pre><code><span class="cmd">pipx</span> install opticompress      <span class="c"># or: uv tool install opticompress</span>
+<span class="tool">optc</span> proxy                     <span class="c"># prints the line below</span>
+<span class="env">ANTHROPIC_BASE_URL</span>=<span class="val">http://127.0.0.1:47821</span> <span class="cmd">claude</span></code></pre>
+      </figure>
+    </section>
+
+    <!-- 3. Stat row -->
+    <section class="stats" aria-label="Headline numbers">
+      <div class="stat">
+        <span class="stat-num">4.9&times;</span>
+        <span class="stat-label">peak compression</span>
+      </div>
+      <div class="stat">
+        <span class="stat-num">18.9</span>
+        <span class="stat-label">source chars / image token</span>
+      </div>
+      <div class="stat">
+        <span class="stat-num">~62.6k</span>
+        <span class="stat-label">chars in one 5&times;8 image</span>
+      </div>
+      <div class="stat">
+        <span class="stat-num">0</span>
+        <span class="stat-label">lines of config</span>
+      </div>
+    </section>
+
+    <!-- 4. The idea -->
+    <section id="overview">
+      <h2>The idea</h2>
+      <p>
+        DeepSeek-OCR showed that a page of text can be reconstructed from a compact grid
+        of vision tokens — <em>optical context compression</em>
+        (<a href="https://arxiv.org/abs/2510.18234" rel="noopener">arXiv:2510.18234</a>).
+        opticompress applies that idea to Claude Code: render bulky context to a dense PNG
+        and let the model read pixels instead of text tokens. Because a Claude Code hook
+        can't swap text for an image, it runs as a small local proxy you point
+        <code>ANTHROPIC_BASE_URL</code> at.
+      </p>
+      <p>
+        The catch is Claude's pixel tokenization. Claude bills an image at
+        <code>ceil(w/28) &times; ceil(h/28)</code> visual tokens — capped at 1568 on the
+        standard tier, or 4784 at a 2576&nbsp;px edge on high-res readers
+        (Fable&nbsp;5 · Opus&nbsp;4.8 · Sonnet&nbsp;5). Naively imaging text usually costs
+        <strong>more</strong> tokens than the text itself. Savings appear only when content
+        is <strong>bulky</strong> and rendered <strong>densely</strong>, and density trades
+        fidelity for compression: DeepSeek-OCR reports ~97% reconstruction under 10&times;
+        compression, dropping to ~60% around 20&times;.
+      </p>
+      <p>
+        So opticompress images only bulky blocks, gates every candidate on measured
+        profitability, and never trusts pixels with exact strings. It's lossy on
+        zero-redundancy content by design — which is why it ships identifiers as a text
+        <em>factsheet</em> and defaults to a Fable-class reader allowlist.
+      </p>
+    </section>
+
+    <!-- 5. How it works -->
+    <section id="how">
+      <h2>How it works</h2>
+      <p class="section-lead">
+        Three hops. Your requests flow through a proxy that rewrites only what pays off,
+        and forwards everything else byte-for-byte.
+      </p>
+
+      <div class="pipeline">
+        <div class="step step-blue">
+          <span class="step-tag">Client</span>
+          <h3>Claude Code</h3>
+          <p>
+            Point <code>ANTHROPIC_BASE_URL</code> at the local proxy. Nothing else changes —
+            no plugins, no hooks, no config.
+          </p>
+        </div>
+
+        <div class="arrow" aria-hidden="true"></div>
+
+        <div class="step step-accent">
+          <span class="step-tag">Proxy</span>
+          <h3>opticompress<br><span class="step-sub">render + gate</span></h3>
+          <p>
+            Rewrites <code>POST /v1/messages</code>: bulky <code>tool_result</code> bodies and
+            pasted context become dense PNGs — but only past the profitability gate. The live
+            prompt, model output, and short blocks pass through.
+          </p>
+        </div>
+
+        <div class="arrow" aria-hidden="true"></div>
+
+        <div class="step step-purple">
+          <span class="step-tag">Upstream</span>
+          <h3>Anthropic</h3>
+          <p>
+            The API sees a smaller request and streams the response back verbatim. On any
+            error, the original bytes are forwarded untouched.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Feature cards -->
+    <section aria-label="Features">
+      <div class="cards">
+        <article class="card">
+          <h3>Profitability-gated</h3>
+          <p>
+            Every candidate block is rendered once and priced. It only becomes an image when
+            image tokens plus factsheet overhead beat the text baseline — with a 1.10&times;
+            safety bias that tips ties toward passing through.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Lossless identifiers</h3>
+          <p>
+            A deterministic factsheet extracts SHAs, paths, UUIDs, flags and versions and
+            ships them as text beside the image, so precision-critical strings survive a
+            render that is otherwise lossy.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Fail-safe proxy</h3>
+          <p>
+            It never fails a request it can't transform. On any error — parse, render, or
+            upstream — it forwards the original request unchanged. Worst case, it's a
+            plain passthrough.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Measured, not claimed</h3>
+          <p>
+            JSONL telemetry prices the imaged request and the text counterfactual under the
+            same observed cache state. Savings can be negative, and are never floored or
+            hidden.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 7. Results -->
+    <section id="results">
+      <h2>Results</h2>
+      <p class="section-lead">
+        A density sweep on the tool's own source — ~62.6k chars of dense Python — read on
+        the high-res tier (Fable&nbsp;5). Denser cells pack more chars per image token, but
+        past a point the image costs more than the text would.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Cell</th>
+              <th scope="col" class="num">Pages</th>
+              <th scope="col" class="num">Image tokens</th>
+              <th scope="col" class="num">Chars / img token</th>
+              <th scope="col" class="num">Est. text tokens</th>
+              <th scope="col" class="num">Ratio</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="win">
+              <th scope="row"><code>5&times;8</code></th>
+              <td class="num">1</td>
+              <td class="num">3,312</td>
+              <td class="num">18.9</td>
+              <td class="num">16,095</td>
+              <td class="num ratio-good">4.9&times;</td>
+            </tr>
+            <tr class="win">
+              <th scope="row"><code>8&times;16</code></th>
+              <td class="num">3</td>
+              <td class="num">10,396</td>
+              <td class="num">6.0</td>
+              <td class="num">16,095</td>
+              <td class="num ratio-good">1.5&times;</td>
+            </tr>
+            <tr class="lose">
+              <th scope="row"><code>12&times;24</code></th>
+              <td class="num">5</td>
+              <td class="num">23,368</td>
+              <td class="num">2.7</td>
+              <td class="num">16,095</td>
+              <td class="num ratio-bad">0.7&times; <span class="tag-lose">loses to text</span></td>
+            </tr>
+            <tr class="lose">
+              <th scope="row"><code>16&times;32</code></th>
+              <td class="num">9</td>
+              <td class="num">41,676</td>
+              <td class="num">1.5</td>
+              <td class="num">16,095</td>
+              <td class="num ratio-bad">0.4&times; <span class="tag-lose">loses to text</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">
+        Text-token baselines shown here are <strong>estimated</strong>. Run
+        <code>optc bench --count-tokens</code> to measure the real baseline through the API
+        instead of estimating it.
+      </p>
+
+      <figure class="sample">
+        <img src="assets/sample.png" alt="A dense 5×8 grayscale render of opticompress's own Python source, packed edge to edge as a single image." loading="lazy">
+        <figcaption>
+          A 5&times;8 render of opticompress's own source — 62.6k chars the model reads as
+          one ~3,312-token image.
+        </figcaption>
+      </figure>
+
+      <figure class="code">
+        <figcaption class="code-head">
+          <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="code-label">shell</span>
+        </figcaption>
+        <pre><code><span class="tool">optc</span> bench                       <span class="c"># density sweep + fidelity table (est.)</span>
+<span class="tool">optc</span> bench <span class="flag">--count-tokens</span>        <span class="c"># measure the real baseline via the API</span>
+<span class="tool">optc</span> render file.py <span class="flag">--out</span> ./out  <span class="c"># page-NNN.png + factsheet.txt + report</span></code></pre>
+      </figure>
+    </section>
+
+    <!-- 8. Honest callout -->
+    <section aria-label="When it saves">
+      <div class="callout">
+        <h3>When it saves vs. when it costs more</h3>
+        <ul>
+          <li>
+            <span class="lead-word good">Saves</span> on bulky, low-signal data — long file
+            reads, command dumps, pasted logs — rendered dense enough to clear the gate.
+          </li>
+          <li>
+            <span class="lead-word bad">Costs more</span> on short or already-compact text. At
+            legible cell sizes the image tokens exceed the text, so opticompress leaves it as
+            text (see the <code>12&times;24</code> and <code>16&times;32</code> rows above).
+          </li>
+          <li>
+            <span class="lead-word neutral">Always text</span> for exact identifiers. Rendering
+            is lossy on zero-redundancy strings, so SHAs, UUIDs, paths and flags stay in the
+            factsheet — never entrusted to pixels.
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 9. Citation -->
+    <section id="cite">
+      <h2>Cite</h2>
+      <p class="section-lead">
+        opticompress is an honest application of DeepSeek-OCR's optical compression to
+        Claude's pixel tokenization. If you build on the underlying idea, cite the paper.
+      </p>
+
+      <figure class="code">
+        <figcaption class="code-head">
+          <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="code-label">citation · bibtex</span>
+        </figcaption>
+        <pre><code>@misc{wei2025deepseekocr,
+  title={DeepSeek-OCR: Contexts Optical Compression},
+  author={Wei, Haoran and Sun, Yaofeng and Li, Yukun},
+  year={2025},
+  eprint={2510.18234},
+  archivePrefix={arXiv},
+  primaryClass={cs.CV},
+  doi={10.48550/arXiv.2510.18234},
+  url={https://arxiv.org/abs/2510.18234}
+}</code></pre>
+      </figure>
+
+      <p class="cite-links">
+        <a href="https://arxiv.org/abs/2510.18234" rel="noopener">Read the paper &rarr;</a>
+        <a href="https://github.com/stampixel/opticompress" rel="noopener">opticompress on GitHub &rarr;</a>
+      </p>
+    </section>
+
+  </main>
+
+  <!-- 10. Footer -->
+  <footer class="footer">
+    <div class="footer-inner">
+      <span>opticompress v0.1.0</span>
+      <span class="footer-links">
+        <a href="https://arxiv.org/abs/2510.18234" rel="noopener">arXiv</a>
+        <a href="https://github.com/stampixel/opticompress" rel="noopener">GitHub</a>
+      </span>
+      <span class="footer-meta">MIT · bundled Spleen font (BSD-2)</span>
+    </div>
+  </footer>
+
+</body>
+</html>

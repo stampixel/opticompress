@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+
+# Virtualenvs
+.venv/
+venv/
+
+# OS
+.DS_Store
+
+# Runtime telemetry (lives in ~/.opticompress by default; ignore any local copy)
+events.jsonl
+
+# NOTE: bundled fonts (assets/fonts/*.bdf, *.pil, *.pbm) and generated site assets
+# (site/assets/*) are intentionally tracked.

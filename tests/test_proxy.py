@@ -1,0 +1,141 @@
+import json
+
+import httpx
+from starlette.applications import Starlette
+from starlette.responses import JSONResponse, StreamingResponse
+from starlette.routing import Route
+from starlette.testclient import TestClient
+
+from opticompress.config import Config
+from opticompress.proxy import build_app
+
+SSE = [
+    b'event: message_start\ndata: {"type":"message_start","message":{"usage":{"input_tokens":100,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":1}}}\n\n',
+    b'event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"hi"}}\n\n',
+    b'event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":20}}\n\n',
+    b"event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
+]
+
+
+def _make_upstream(record):
+    async def messages(request):
+        record["body"] = await request.json()
+        record["headers"] = {k.lower(): v for k, v in request.headers.items()}
+
+        async def gen():
+            for part in SSE:
+                yield part
+
+        return StreamingResponse(gen(), media_type="text/event-stream")
+
+    async def count_tokens(request):
+        record["count_called"] = True
+        return JSONResponse({"input_tokens": 12345})
+
+    async def catchall(request):
+        return JSONResponse({"ok": True, "path": request.url.path})
+
+    return Starlette(
+        routes=[
+            Route("/v1/messages/count_tokens", count_tokens, methods=["POST"]),
+            Route("/v1/messages", messages, methods=["POST"]),
+            Route("/{path:path}", catchall, methods=["GET", "POST"]),
+        ]
+    )
+
+
+def _client(cfg, record):
+    upstream = httpx.AsyncClient(transport=httpx.ASGITransport(app=_make_upstream(record)))
+    return TestClient(build_app(cfg, client=upstream))
+
+
+def _has_image(body):
+    for m in body.get("messages", []):
+        c = m.get("content")
+        if not isinstance(c, list):
+            continue
+        for b in c:
+            if not isinstance(b, dict):
+                continue
+            if b.get("type") == "image":
+                return True
+            if b.get("type") == "tool_result" and isinstance(b.get("content"), list):
+                if any(isinstance(x, dict) and x.get("type") == "image" for x in b["content"]):
+                    return True
+    return False
+
+
+def _bulky_body(model="claude-fable-5"):
+    return {
+        "model": model,
+        "messages": [
+            {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "x" * 9000}]},
+            {"role": "user", "content": "summarize the output above"},
+        ],
+    }
+
+
+def test_transform_images_bulky_tool_result(tmp_path):
+    rec = {}
+    log = tmp_path / "events.jsonl"
+    cfg = Config(models=("claude-fable-5",), upstream="http://up", log_path=str(log))
+    with _client(cfg, rec) as c:
+        r = c.post(
+            "/v1/messages",
+            json=_bulky_body(),
+            headers={"x-api-key": "sk-test", "anthropic-version": "2023-06-01", "accept-encoding": "gzip"},
+        )
+    assert r.status_code == 200
+    assert "message_stop" in r.text                       # SSE streamed back intact
+    assert _has_image(rec["body"])                        # forwarded body was transformed
+    assert rec["headers"].get("x-api-key") == "sk-test"   # auth forwarded
+    assert rec["headers"].get("accept-encoding") == "identity"
+    assert rec.get("count_called")                        # baseline probe fired
+    rows = [json.loads(x) for x in log.read_text().splitlines() if x.strip()]
+    msg = next(r for r in rows if r.get("event") == "messages")
+    assert msg["image_count"] >= 1
+    assert msg["baseline_tokens"] == 12345
+    assert msg["token_cut"] > 0
+
+
+def test_disallowed_model_is_passthrough(tmp_path):
+    rec = {}
+    log = tmp_path / "events.jsonl"
+    cfg = Config(models=("claude-fable-5",), upstream="http://up", log_path=str(log))
+    with _client(cfg, rec) as c:
+        r = c.post("/v1/messages", json=_bulky_body(model="claude-3-5-haiku-latest"))
+    assert r.status_code == 200
+    assert not _has_image(rec["body"])  # untouched
+    if log.exists():
+        assert all(json.loads(x).get("event") != "messages" for x in log.read_text().splitlines() if x.strip())
+
+
+def test_count_tokens_passthrough(tmp_path):
+    rec = {}
+    cfg = Config(upstream="http://up", log_path=str(tmp_path / "events.jsonl"))
+    with _client(cfg, rec) as c:
+        r = c.post("/v1/messages/count_tokens", json={"model": "claude-fable-5", "messages": [{"role": "user", "content": "hi"}]})
+    assert r.status_code == 200 and r.json()["input_tokens"] == 12345
+
+
+def test_transform_error_falls_back_to_original(tmp_path, monkeypatch):
+    rec = {}
+    import opticompress.proxy as pmod
+
+    def boom(*a, **k):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(pmod, "transform_messages", boom)
+    cfg = Config(models=("claude-fable-5",), upstream="http://up", log_path=str(tmp_path / "events.jsonl"))
+    with _client(cfg, rec) as c:
+        r = c.post("/v1/messages", json=_bulky_body())
+    assert r.status_code == 200
+    assert not _has_image(rec["body"])  # original forwarded despite the transform error
+
+
+def test_arbitrary_path_passthrough(tmp_path):
+    rec = {}
+    cfg = Config(upstream="http://up", log_path=str(tmp_path / "events.jsonl"))
+    with _client(cfg, rec) as c:
+        r = c.get("/v1/models")
+    assert r.status_code == 200 and r.json()["path"] == "/v1/models"
