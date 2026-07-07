@@ -40,6 +40,13 @@ def test_resize_idempotent_on_legal_dims():
     assert resize_to_caps(*resize_to_caps(*legal, STANDARD), STANDARD) == legal
 
 
+def test_tier_for_tolerates_non_string_model():
+    # A malformed client could send a non-string model; must not crash.
+    assert tier_for(123) is STANDARD
+    assert tier_for({"x": 1}) is STANDARD
+    assert tier_for([]) is STANDARD
+
+
 def test_high_res_prices_at_least_as_much_as_standard():
     # A big image is downscaled harder on the standard tier, so it costs no more
     # on high-res than on standard for the same source dimensions.

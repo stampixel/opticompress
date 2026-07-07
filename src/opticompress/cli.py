@@ -113,6 +113,10 @@ def _cmd_bench(args) -> int:
     cells = _models(args.cells) or None
     if cells:
         cells = list(cells)
+        bad = [c for c in cells if c not in CELLS]
+        if bad:
+            print(f"bench: unknown cell(s): {', '.join(bad)}. valid: {', '.join(CELLS)}", file=sys.stderr)
+            return 2
 
     text_tokens = None
     if args.count_tokens:
@@ -258,7 +262,19 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
-    return args.func(args)
+    try:
+        return args.func(args)
+    except BrokenPipeError:
+        # Downstream pipe closed (e.g. `optc bench | head`) — exit quietly.
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, sys.stdout.fileno())
+        return 0
+    except KeyboardInterrupt:
+        return 130
+    except OSError as e:
+        # Unreadable file, port already in use, etc. — a clean message, not a traceback.
+        print(f"optc: {e}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

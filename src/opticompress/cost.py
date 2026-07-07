@@ -41,7 +41,7 @@ HIGH_RES_PREFIXES = (
 
 
 def tier_for(model: str | None) -> Tier:
-    base = (model or "").split("[", 1)[0].strip()
+    base = (model if isinstance(model, str) else "").split("[", 1)[0].strip()
     return HIGH_RES if any(base.startswith(p) for p in HIGH_RES_PREFIXES) else STANDARD
 
 

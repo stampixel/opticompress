@@ -60,7 +60,7 @@ class Config:
         return self.enabled and bool(self.models) and self.models != ("off",)
 
     def allows_model(self, model: str | None) -> bool:
-        if not self.imaging_enabled or not model:
+        if not self.imaging_enabled or not isinstance(model, str) or not model:
             return False
         base = model.split("[", 1)[0]
         return any(base.startswith(m) for m in self.models)

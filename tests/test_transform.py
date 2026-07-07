@@ -102,6 +102,37 @@ def test_never_puts_image_in_system():
     assert isinstance(r.body.get("system"), str)  # dynamic text or minimal, never image blocks
 
 
+def test_non_string_model_does_not_crash():
+    body = {"model": 123, "messages": [_tool_result_msg(BIG), {"role": "user", "content": "go"}]}
+    r = transform_messages(body)  # must not raise
+    assert isinstance(r.body, dict)
+
+
+def test_realistic_claude_code_shape():
+    # system as a list of blocks with cache_control, a tools array, thinking,
+    # streaming, and a multi-turn tool_use/tool_result sequence.
+    body = {
+        "model": "claude-fable-5",
+        "system": [{"type": "text", "text": "You are Claude Code.", "cache_control": {"type": "ephemeral"}}],
+        "tools": [{"name": "Read", "description": "read a file", "input_schema": {"type": "object"}}],
+        "stream": True,
+        "thinking": {"type": "adaptive"},
+        "messages": [
+            {"role": "assistant", "content": [
+                {"type": "text", "text": "reading"},
+                {"type": "tool_use", "id": "t1", "name": "Read", "input": {"path": "x.py"}},
+            ]},
+            {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": BIG}]},
+            {"role": "user", "content": "summarize the file"},
+        ],
+    }
+    r = transform_messages(body)
+    assert r.info.compressed and r.info.blocks_imaged == 1
+    assert r.body["stream"] is True                    # untouched fields pass through
+    assert isinstance(r.body["system"], list)
+    assert r.body["tools"] == body["tools"]
+
+
 def test_image_system_moves_slab_into_user_message():
     system = "You are a helpful assistant.\n# Docs\n" + ("detail line here\n" * 2000)
     body = {"model": "claude-fable-5", "system": system, "messages": [{"role": "user", "content": "hello"}]}
