@@ -102,6 +102,14 @@ def test_never_puts_image_in_system():
     assert isinstance(r.body.get("system"), str)  # dynamic text or minimal, never image blocks
 
 
+def test_final_turn_tool_result_not_imaged():
+    # A tool_result in the final message is the fresh live-turn output — keep it text.
+    body = {"model": "claude-fable-5", "messages": [_tool_result_msg(BIG)]}
+    r = transform_messages(body)
+    assert not r.info.compressed
+    assert r.info.passthrough_reasons.get("live_turn_tool_result", 0) >= 1
+
+
 def test_non_string_model_does_not_crash():
     body = {"model": 123, "messages": [_tool_result_msg(BIG), {"role": "user", "content": "go"}]}
     r = transform_messages(body)  # must not raise
