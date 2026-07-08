@@ -42,6 +42,11 @@ _HOP_BY_HOP = frozenset(
 )
 _RESP_DROP = frozenset({"connection", "keep-alive", "transfer-encoding", "content-length"})
 
+# Anthropic beta for the server-side refusal fallback: a false-positive safety
+# refusal on the primary model is transparently re-served by a fallback model
+# within the same request instead of failing the turn.
+FALLBACK_BETA = "server-side-fallback-2026-06-01"
+
 
 def _forward_headers(headers, cfg: Config) -> dict[str, str]:
     out: dict[str, str] = {}
@@ -151,18 +156,46 @@ async def handle_messages(request: Request) -> StreamingResponse:
     forward = raw
     info = None
     compressed = False
-    if isinstance(body, dict) and cfg.allows_model(body.get("model")):
+    out_body = None
+    allow = isinstance(body, dict) and cfg.allows_model(body.get("model"))
+    if allow:
         try:
             result = transform_messages(
                 body, cell=cfg.cell, min_chars=cfg.min_chars, image_system=cfg.image_system
             )
             info = result.info
             if info.compressed:
-                forward = json.dumps(result.body).encode("utf-8")
+                out_body = result.body
                 compressed = True
         except Exception:
             info = None
-            tele.log({"event": "transform_error", "model": body.get("model") if isinstance(body, dict) else None})
+            tele.log({"event": "transform_error", "model": body.get("model")})
+
+    # Server-side refusal fallback. Fable-class models can return a false-positive
+    # safety `refusal` on benign content (infra/security code); without a fallback
+    # that turn just fails. Inject it for every allowlisted request (imaged or not:
+    # the classifier fires on content, not modality). Never mutates `body`, so the
+    # count_tokens baseline still probes the true text counterfactual.
+    fallback_on = False
+    if allow and cfg.fallback_model and body.get("model") != cfg.fallback_model:
+        base = out_body if out_body is not None else body
+        if "fallbacks" not in base:
+            base = {**base, "fallbacks": [{"model": cfg.fallback_model}]}
+        out_body = base
+        fallback_on = True
+
+    if out_body is not None:
+        forward = json.dumps(out_body).encode("utf-8")
+
+    fwd_headers = up_headers
+    if fallback_on:
+        fwd_headers = dict(up_headers)
+        existing = next((k for k in fwd_headers if k.lower() == "anthropic-beta"), None)
+        prior = fwd_headers.pop(existing) if existing else ""
+        betas = [b.strip() for b in prior.split(",") if b.strip()]
+        if FALLBACK_BETA not in betas:
+            betas.append(FALLBACK_BETA)
+        fwd_headers["anthropic-beta"] = ",".join(betas)
 
     baseline_task = None
     if compressed and build_count_tokens_body(body) is not None:
@@ -170,7 +203,7 @@ async def handle_messages(request: Request) -> StreamingResponse:
             count_tokens(client, cfg.upstream, up_headers, body)
         )
 
-    resp = await _stream_upstream(client, "POST", f"{cfg.upstream}/v1/messages", up_headers, forward)
+    resp = await _stream_upstream(client, "POST", f"{cfg.upstream}/v1/messages", fwd_headers, forward)
     is_sse = "text/event-stream" in resp.headers.get("content-type", "")
     encoded = bool(resp.headers.get("content-encoding"))
     tap = _UsageTap()
