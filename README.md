@@ -1,9 +1,9 @@
 # opticompress
 
-*heads up — this is experimental, not a finished or fully working project. it's a fun
+*heads up, this is experimental, not a finished or fully working project. it's a fun
 little thing built on top of a research paper (deepseek-ocr): render bulky context as
 images and see how far that actually gets you on a normal model. it's lossy, rough in
-places, and only really works in narrow cases — a toy to poke at, not something to
+places, and only really works in narrow cases, a toy to poke at, not something to
 depend on.*
 
 There's a claim in the DeepSeek-OCR paper that's hard to let go of: take a page of text,
