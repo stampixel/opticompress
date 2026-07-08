@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>opticompress — optical context compression for Claude Code</title>
-  <meta name="description" content="A local proxy that renders bulky Claude Code context into dense images — but only when a measured token gate says the pixels genuinely cost less than the text.">
+  <meta name="description" content="A local proxy that renders bulky Claude Code context into dense images — but only when the pixels actually cost fewer tokens than the text. Usually they don't, and it says so.">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -36,9 +36,9 @@
       <p class="hero-hook">62,593 characters &rarr; one 3,312-token image.</p>
       <h1>opticompress</h1>
       <p class="hero-sub">
-        A local proxy that renders bulky Claude Code context into dense images so the
-        model reads pixels instead of text tokens — but only when a measured token
-        gate proves the pixels genuinely cost less.
+        A local proxy that renders bulky Claude Code context into dense images, so the model
+        reads pixels instead of text tokens. It only makes the swap when the pixels actually
+        cost less than the text — which turns out to be rarer than you'd hope.
       </p>
 
       <figure class="code">
@@ -76,29 +76,30 @@
     <section id="overview">
       <h2>The idea</h2>
       <p>
-        DeepSeek-OCR showed that a page of text can be reconstructed from a compact grid
-        of vision tokens — <em>optical context compression</em>
+        DeepSeek-OCR showed you can reconstruct a page of text from a compact grid of vision
+        tokens — <em>optical context compression</em>
         (<a href="https://arxiv.org/abs/2510.18234" rel="noopener">arXiv:2510.18234</a>).
-        opticompress applies that idea to Claude Code: render bulky context to a dense PNG
-        and let the model read pixels instead of text tokens. Because a Claude Code hook
-        can't swap text for an image, it runs as a small local proxy you point
-        <code>ANTHROPIC_BASE_URL</code> at.
+        opticompress brings that to Claude Code: take the bulky context, render it to a dense
+        PNG, and let the model read pixels instead of text tokens. A hook can't swap text for
+        an image,
+        so opticompress runs as a small local proxy you point <code>ANTHROPIC_BASE_URL</code>
+        at.
       </p>
       <p>
-        The catch is Claude's pixel tokenization. Claude bills an image at
+        The catch is how Claude prices pixels. An image costs
         <code>ceil(w/28) &times; ceil(h/28)</code> visual tokens — capped at 1568 on the
         standard tier, or 4784 at a 2576&nbsp;px edge on high-res readers
-        (Fable&nbsp;5 · Opus&nbsp;4.8 · Sonnet&nbsp;5). Naively imaging text usually costs
-        <strong>more</strong> tokens than the text itself. Savings appear only when content
-        is <strong>bulky</strong> and rendered <strong>densely</strong>, and density trades
-        fidelity for compression: DeepSeek-OCR reports ~97% reconstruction under 10&times;
-        compression, dropping to ~60% around 20&times;.
+        (Fable&nbsp;5 · Opus&nbsp;4.8 · Sonnet&nbsp;5). Render text at a size you can read and
+        you'll usually pay <strong>more</strong> tokens than the text itself. The savings only
+        show up when the content is bulky and the render is dense, and dense trades fidelity
+        for compression: the paper reports ~97% reconstruction under 10&times;, sliding to
+        ~60% near 20&times;.
       </p>
       <p>
-        So opticompress images only bulky blocks, gates every candidate on measured
-        profitability, and never trusts pixels with exact strings. It's lossy on
-        zero-redundancy content by design — which is why it ships identifiers as a text
-        <em>factsheet</em> and defaults to a Fable-class reader allowlist.
+        So opticompress only images bulky blocks, prices each one before committing, and never
+        hands an exact string to the pixels. It's lossy on zero-redundancy content, which is
+        exactly why identifiers ride along as a text <em>factsheet</em> and the default
+        allowlist is a Fable-class reader.
       </p>
     </section>
 
@@ -292,8 +293,8 @@
     <section id="cite">
       <h2>Cite</h2>
       <p class="section-lead">
-        opticompress is an honest application of DeepSeek-OCR's optical compression to
-        Claude's pixel tokenization. If you build on the underlying idea, cite the paper.
+        The idea here is entirely DeepSeek-OCR's — opticompress just applies it to Claude's
+        tokenizer. If you build on it, cite the paper.
       </p>
 
       <figure class="code">
