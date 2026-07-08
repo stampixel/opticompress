@@ -132,27 +132,46 @@ than taking the README's word for it.
 
 ## Does it actually save anything?
 
-That depends entirely on how dense you're willing to go, and numbers beat assertions. Here's a
-sweep over opticompress's own source (~62.6k characters of dense Python), read on the high-res
-tier:
+That depends entirely on how dense you go. Here's a sweep over opticompress's own source
+(~66k characters of dense Python) on Fable 5, with **both sides measured** through Anthropic's
+`count_tokens` endpoint (the plain-text baseline is 26,391 tokens):
 
 ```
-cell    pages  img_tok  chars/tok  text_tok   ratio
-----------------------------------------------------
-5x8         1     3312       18.9     16095    4.9x
-8x16        3    10396        6.0     16095    1.5x
-12x24       5    23368        2.7     16095    0.7x   <- now losing to text
-16x32       9    41676        1.5     16095    0.4x   <- losing badly
+cell    pages  img_tok  chars/tok   ratio vs text
+-------------------------------------------------
+5x8         1     3412       19.2        7.7x
+8x16        3    10962        6.0        2.4x
+12x24       6    24587        2.7        1.1x   <- barely beats text; bigger cells lose
 ```
 
-At **5×8**, one image carries about 19 source characters per visual token — roughly **5×
-cheaper than the same text**. Push the font up to a size you could read verbatim (16×32) and
-the image costs more than twice what the text would. That crossover *is* the DeepSeek-OCR
-tradeoff, measured against Claude's own tokenizer instead of the paper's. It's the reason the
-tool is picky.
+At **5×8**, one image carries ~19 characters per visual token — about **7.7× cheaper than the
+same text** on dense code. Push the font up to a size you'd read verbatim and the ratio
+collapses (12×24 is already only 1.1×): that crossover is the DeepSeek-OCR compression/fidelity
+tradeoff, measured against Claude's own tokenizer. Note this is *dense code*, the favorable
+case — sparse prose (~3.5 chars/text-token) compresses far less and often loses, which is
+exactly what the profitability gate is for.
 
-(The text baselines above are estimated. `optc bench --count-tokens` measures them for real
-through Anthropic's free `count_tokens` endpoint if you want the exact numbers.)
+### Does the model actually read it?
+
+Token savings only count if the model can still use what it read. Spot-checked live against the
+API — a benign corpus with five planted facts, sent as the **image alone** (no factsheet),
+asking the model to read each value back:
+
+| model | 5×8 | 8×16 | 12×24 |
+|---|---|---|---|
+| Fable 5 (default) | 5/5 | 5/5 | 5/5 |
+| Opus 4.8 (opt-in) | 4/5 | 5/5 | 5/5 |
+
+So on the default Fable 5 + 5×8, the dense render was both ~7.7× cheaper **and** read back
+correctly here; Opus misreads the densest cell, which is why it's opt-in. Two honest caveats:
+this is a small spot check (n=5 facts, one corpus, run-to-run variance), and it measures
+**gist, not verbatim** — zero-redundancy strings (hashes, long IDs) still get silently
+misread, which is why exact identifiers ride alongside as a text factsheet. Reproduce it with
+`optc bench --count-tokens` and `optc render`.
+
+(Fable also has a content-safety classifier that occasionally returns a false-positive refusal
+on benign infra/security-flavored text — on the plain text too, not just the image. The
+proxy's `OPTC_FALLBACK` re-serves those turns with a fallback model so they don't just fail.)
 
 All of this is pokeable without touching the proxy:
 
