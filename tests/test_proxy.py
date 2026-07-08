@@ -212,3 +212,17 @@ def test_no_savings_when_usage_missing(tmp_path):
     msg = next(r for r in rows if r.get("event") == "messages")
     assert msg["token_cut"] is None
     assert msg["effective_savings_tokens"] is None
+
+
+def test_warm_savings_priced_under_same_cache_state(tmp_path):
+    # On a warm turn the text counterfactual must be priced warm too (full-reuse),
+    # not as a fresh cache-write — otherwise effective_savings inflates ~12x.
+    log = tmp_path / "events.jsonl"
+    rec = {}
+    cfg = Config(models=("claude-fable-5",), upstream="http://up", log_path=str(log))
+    with _client(cfg, rec, sse=SSE_WARM) as c:
+        c.post("/v1/messages", json=_bulky_body(), headers={"x-api-key": "sk-test"})
+    rows = [json.loads(x) for x in log.read_text().splitlines() if x.strip()]
+    msg = next(r for r in rows if r.get("event") == "messages")
+    # baseline 12345 priced warm (12345*0.10=1234.5) minus actual (100 + 5000*0.10=600)
+    assert msg["effective_savings_tokens"] == 634.5
