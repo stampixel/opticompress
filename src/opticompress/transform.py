@@ -176,6 +176,11 @@ def _maybe_image_block(block, *, is_final_msg, cell, tier, min_chars, budget, in
     cache_control = block.get("cache_control")
 
     if btype == "tool_result":
+        if is_final_msg:
+            # The live turn's tool_result is the freshly-fetched output the model must
+            # act on right now — the highest fidelity need; never image it.
+            _bump(info, "live_turn_tool_result")
+            return None
         if block.get("is_error"):
             _bump(info, "tool_result_error")
             return None
