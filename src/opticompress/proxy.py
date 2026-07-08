@@ -246,14 +246,18 @@ async def _finalize(tele, cfg, info, orig_body, tap, baseline_task, status, star
     except Exception:
         baseline = None
     actual_total = tap.input + tap.cache_create + tap.cache_read
-    # Cache-aware effective savings (secondary view); cacheable prefix approximated.
-    warm_cacheable = actual_total if tap.cache_read > 0 else 0
+    # Cache-aware effective savings (secondary view). Price BOTH sides under the same
+    # observed cache state: if the real request read cache, the text counterfactual is
+    # priced warm too. With no per-session prior to refine reuse, assume full reuse
+    # (prev_cacheable = cacheable) — conservative, since it makes the text baseline cheaper.
+    warm = baseline is not None and tap.cache_read > 0
     eff = savings_tokens(
         input_tokens=tap.input,
         cache_create=tap.cache_create,
         cache_read=tap.cache_read,
         baseline=baseline,
-        baseline_cacheable=(baseline if warm_cacheable else 0),
+        baseline_cacheable=(baseline if warm else 0),
+        prev_cacheable=(baseline if warm else 0),
     )
     row = {
         "event": "messages",
