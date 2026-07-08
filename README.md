@@ -1,5 +1,11 @@
 # opticompress
 
+*heads up — this is experimental, not a finished or fully working project. it's a fun
+little thing built on top of a research paper (deepseek-ocr): render bulky context as
+images and see how far that actually gets you on a normal model. it's lossy, rough in
+places, and only really works in narrow cases — a toy to poke at, not something to
+depend on.*
+
 There's a claim in the DeepSeek-OCR paper that's hard to let go of: take a page of text,
 render it to an image, hand that image to a vision model, and read the text back for roughly
 a tenth of the tokens — with about 97% of it intact. Text, laundered through pixels, coming
@@ -168,6 +174,7 @@ Every knob is an `OPTC_*` env var and a matching `proxy` flag (the flag wins):
 | `OPTC_IMAGE_SYSTEM` | `--image-system` | `false` | also image the static system prompt (opt-in) |
 | `OPTC_ENABLED` | `--disabled` | `true` | master switch |
 | `OPTC_LOG` | `--log` | `~/.opticompress/events.jsonl` | where telemetry goes |
+| `OPTC_FALLBACK` | `--fallback` / `--no-fallback` | `claude-opus-4-8` | model that transparently re-serves a request if the allowlisted model returns a safety `refusal` (a false-positive guard on benign content); `off` to disable |
 
 The allowlist defaults to `claude-fable-5` on purpose: dense 5×8 renders lean on the reader
 being good at OCR-ish vision, and promising savings on a model that would misread the page is
