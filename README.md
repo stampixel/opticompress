@@ -223,6 +223,9 @@ a bad trade. Add your own with `--models a,b` once you've checked fidelity.
   bigger `--cell` (and saves less), or should just stay off the allowlist.
 - **The font is Latin-1.** CJK, smart quotes, emoji — anything outside ASCII + Latin-1 renders
   as a placeholder box and counts as `dropped`. Keep that content as text.
+- **A pre-existing image opts the whole request out.** If a request already carries an image
+  anywhere (a screenshot, a pasted picture), opticompress leaves the entire request untouched —
+  no compression that turn.
 
 ## A few takeaways
 
