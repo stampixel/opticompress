@@ -33,7 +33,7 @@
     <!-- 2. Hero -->
     <section class="hero">
       <p class="eyebrow">Optical context compression · Claude Code</p>
-      <p class="hero-hook">62,593 characters &rarr; one 3,312-token image.</p>
+      <p class="hero-hook">65,648 characters &rarr; one 3,412-token image.</p>
       <h1>opticompress</h1>
       <p class="hero-sub">
         A local proxy that renders bulky Claude Code context into dense images, so the model
@@ -46,8 +46,9 @@
           <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
           <span class="code-label">shell</span>
         </figcaption>
-        <pre><code><span class="cmd">pipx</span> install opticompress      <span class="c"># or: uv tool install opticompress</span>
-<span class="tool">optc</span> proxy                     <span class="c"># prints the line below</span>
+        <pre><code><span class="cmd">git</span> clone https://github.com/stampixel/opticompress  <span class="c"># not on PyPI</span>
+<span class="cmd">pip</span> install -e opticompress          <span class="c"># or: uv pip install -e .</span>
+<span class="tool">optc</span> proxy                            <span class="c"># prints the line below</span>
 <span class="env">ANTHROPIC_BASE_URL</span>=<span class="val">http://127.0.0.1:47821</span> <span class="cmd">claude</span></code></pre>
       </figure>
     </section>
@@ -55,15 +56,15 @@
     <!-- 3. Stat row -->
     <section class="stats" aria-label="Headline numbers">
       <div class="stat">
-        <span class="stat-num">4.9&times;</span>
-        <span class="stat-label">peak compression</span>
+        <span class="stat-num">7.7&times;</span>
+        <span class="stat-label">peak compression (measured)</span>
       </div>
       <div class="stat">
-        <span class="stat-num">18.9</span>
+        <span class="stat-num">19.2</span>
         <span class="stat-label">source chars / image token</span>
       </div>
       <div class="stat">
-        <span class="stat-num">~62.6k</span>
+        <span class="stat-num">~65.6k</span>
         <span class="stat-label">chars in one 5&times;8 image</span>
       </div>
       <div class="stat">
@@ -188,9 +189,10 @@
     <section id="results">
       <h2>Results</h2>
       <p class="section-lead">
-        A density sweep on the tool's own source — ~62.6k chars of dense Python — read on
-        the high-res tier (Fable&nbsp;5). Denser cells pack more chars per image token, but
-        past a point the image costs more than the text would.
+        A density sweep on the tool's own source — ~66k chars of dense Python — on the
+        high-res tier (Fable&nbsp;5), with both sides <strong>measured</strong> through
+        <code>count_tokens</code> (text baseline: 26,391 tokens). Denser cells pack more chars
+        per image token, but past a point the image costs more than the text would.
       </p>
 
       <div class="table-wrap">
@@ -201,7 +203,7 @@
               <th scope="col" class="num">Pages</th>
               <th scope="col" class="num">Image tokens</th>
               <th scope="col" class="num">Chars / img token</th>
-              <th scope="col" class="num">Est. text tokens</th>
+              <th scope="col" class="num">Text tokens</th>
               <th scope="col" class="num">Ratio</th>
             </tr>
           </thead>
@@ -209,49 +211,41 @@
             <tr class="win">
               <th scope="row"><code>5&times;8</code></th>
               <td class="num">1</td>
-              <td class="num">3,312</td>
-              <td class="num">18.9</td>
-              <td class="num">16,095</td>
-              <td class="num ratio-good">4.9&times;</td>
+              <td class="num">3,412</td>
+              <td class="num">19.2</td>
+              <td class="num">26,391</td>
+              <td class="num ratio-good">7.7&times;</td>
             </tr>
             <tr class="win">
               <th scope="row"><code>8&times;16</code></th>
               <td class="num">3</td>
-              <td class="num">10,396</td>
+              <td class="num">10,962</td>
               <td class="num">6.0</td>
-              <td class="num">16,095</td>
-              <td class="num ratio-good">1.5&times;</td>
+              <td class="num">26,391</td>
+              <td class="num ratio-good">2.4&times;</td>
             </tr>
             <tr class="lose">
               <th scope="row"><code>12&times;24</code></th>
-              <td class="num">5</td>
-              <td class="num">23,368</td>
+              <td class="num">6</td>
+              <td class="num">24,587</td>
               <td class="num">2.7</td>
-              <td class="num">16,095</td>
-              <td class="num ratio-bad">0.7&times; <span class="tag-lose">loses to text</span></td>
-            </tr>
-            <tr class="lose">
-              <th scope="row"><code>16&times;32</code></th>
-              <td class="num">9</td>
-              <td class="num">41,676</td>
-              <td class="num">1.5</td>
-              <td class="num">16,095</td>
-              <td class="num ratio-bad">0.4&times; <span class="tag-lose">loses to text</span></td>
+              <td class="num">26,391</td>
+              <td class="num ratio-bad">1.1&times; <span class="tag-lose">barely beats text; bigger cells lose</span></td>
             </tr>
           </tbody>
         </table>
       </div>
       <p class="note">
-        Text-token baselines shown here are <strong>estimated</strong>. Run
-        <code>optc bench --count-tokens</code> to measure the real baseline through the API
-        instead of estimating it.
+        Both sides are <strong>measured</strong> through Anthropic's <code>count_tokens</code>
+        (reproduce with <code>optc bench --count-tokens</code>). This is dense code, the
+        favorable case — sparse prose compresses far less and often loses.
       </p>
 
       <figure class="sample">
         <img src="assets/sample.png" alt="A dense 5×8 grayscale render of opticompress's own Python source, packed edge to edge as a single image." loading="lazy">
         <figcaption>
-          A 5&times;8 render of opticompress's own source — 62.6k chars the model reads as
-          one ~3,312-token image.
+          A 5&times;8 render of opticompress's own source — ~66k chars the model reads as
+          one ~3,412-token image.
         </figcaption>
       </figure>
 
