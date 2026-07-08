@@ -95,14 +95,28 @@ The full details are in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md),
 
 ## Getting it running
 
+Not on PyPI (it's a toy) — install it from source, straight off GitHub:
+
 ```bash
-pipx install opticompress          # or:  uv tool install opticompress  /  pip install opticompress
+git clone https://github.com/stampixel/opticompress
+cd opticompress
+python -m venv .venv && source .venv/bin/activate   # or:  uv venv && source .venv/bin/activate
+pip install -e .                                    # or:  uv pip install -e .
+optc --version
 ```
 
-Python 3.10+, and it bundles the [Spleen](https://github.com/fcambus/spleen) bitmap font
-(BSD-2-Clause). No other assets, no native build step.
+Python 3.10+. It bundles the [Spleen](https://github.com/fcambus/spleen) bitmap font
+(BSD-2-Clause); no other assets, no native build step.
 
-Then point Claude Code at it:
+Quickest thing to try (no API key needed) — render some code and see if *you* can read it:
+
+```bash
+optc render src/opticompress/render.py --out ./out
+open ./out/page-000.png     # macOS; otherwise open the PNG however you like
+optc bench                  # density sweep on the tool's own source
+```
+
+Then point Claude Code at the proxy:
 
 ```bash
 optc proxy
