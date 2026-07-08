@@ -147,7 +147,26 @@ def _emit_site(text, rows, model, args) -> None:
     from .bench import to_dicts
     from .render import render_pages
 
-    root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "site", "assets"))
+    # Dev-only flag: write into the repo's site/assets. Find the repo root (nearest
+    # ancestor of the CWD or this package that has both pyproject.toml and site/),
+    # rather than blindly walking up from the package dir — which lands in
+    # site-packages/site/assets on a wheel install and writes to the wrong place.
+    root = None
+    for base in (os.getcwd(), os.path.dirname(os.path.abspath(__file__))):
+        d = base
+        while True:
+            if os.path.isfile(os.path.join(d, "pyproject.toml")) and os.path.isdir(os.path.join(d, "site")):
+                root = os.path.join(d, "site", "assets")
+                break
+            parent = os.path.dirname(d)
+            if parent == d:
+                break
+            d = parent
+        if root:
+            break
+    if root is None:
+        print("bench: --emit-site must run from a source checkout (no site/ dir found)", file=sys.stderr)
+        return
     os.makedirs(root, exist_ok=True)
     with open(os.path.join(root, "bench.json"), "w", encoding="utf-8") as fh:
         json.dump({"model": model, "measured": bool(rows and rows[0].text_measured), "rows": to_dicts(rows)}, fh, indent=2)
