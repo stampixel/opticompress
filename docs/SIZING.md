@@ -66,25 +66,27 @@ budget), so small inputs aren't billed for empty pixels.
 - **Line-preserving (`--no-reflow` / `reflow=False`):** one source line per row.
   Higher fidelity, lower density; useful when line structure matters.
 
-## Density table (measured on ~62.6k chars of dense Python, high-res tier)
+## Density table (measured on ~66k chars of dense Python, high-res tier)
 
-| cell | cols | rows/pg | pages | image tokens | src chars / image token | est. text tokens | ratio |
+Both the image and text sides are measured through Anthropic's `count_tokens`
+(reproduce with `optc bench --count-tokens`); the plain-text baseline is 26,391 tokens.
+
+| cell | cols | rows/pg | pages | image tokens | src chars / image token | text tokens | ratio |
 |---|---|---|---|---|---|---|---|
-| 5×8 | 513 | 181 | 1 | 3,312 | **18.9** | 16,095 | **4.9×** |
-| 8×16 | 321 | 90 | 3 | 10,396 | 6.0 | 16,095 | 1.5× |
-| 12×24 | 214 | 60 | 5 | 23,368 | 2.7 | 16,095 | 0.7× — loses to text |
-| 16×32 | 160 | 45 | 9 | 41,676 | 1.5 | 16,095 | 0.4× — loses to text |
+| 5×8 | 513 | 181 | 1 | 3,412 | **19.2** | 26,391 | **7.7×** |
+| 8×16 | 321 | 90 | 3 | 10,962 | 6.0 | 26,391 | 2.4× |
+| 12×24 | 214 | 60 | 6 | 24,587 | 2.7 | 26,391 | 1.1× — barely beats text |
 
-Text baselines are estimated (`chars / ~3.7`); `optc bench --count-tokens` measures
-them via the API. Reference text density: symbol-dense code/JSON ≈ 3.3 chars/text-
-token, prose ≈ 4.0.
+Measured on dense code — the favorable case. Sparse prose (~3.5 chars/text-token)
+compresses far less and often loses, which is what the profitability gate exists for.
 
-**Why 5×8 wins and 16×32 loses.** At 5×8, ~19 source chars ride on each visual
-token — well above text's ~3.7 chars/token, so the image is ~5× cheaper. At 16×32
-each visual token carries ~1.5 chars — *below* the text ratio — so the image costs
-more. The crossover is exactly the fidelity/compression tradeoff: bigger glyphs are
-more legible but cost more per character. The standard tier (1568-token cap) shows
-the same shape at ~⅓ the page capacity.
+**Why 5×8 wins and big cells lose.** At 5×8, ~19 source chars ride on each visual
+token — well above dense code's measured ~2.5 chars/text-token, so the image is ~7.7×
+cheaper. Grow the glyphs and each visual token carries fewer chars until the image
+costs more than the text (12×24 is already only 1.1×). The crossover is exactly the
+fidelity/compression tradeoff: bigger glyphs are more legible but cost more per
+character. The standard tier (1568-token cap) shows the same shape at ~⅓ the page
+capacity.
 
 Default cell is **5×8**, gated to the `claude-fable-5` allowlist (the reader shown to
 handle dense rendering). Choose a larger `--cell` for more fidelity at less savings.

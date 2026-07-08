@@ -66,9 +66,10 @@ non-Anthropic: forward method/path/query/headers/body unchanged, stream back.
 
 For each **user** message, for each content block:
 
-- **`tool_result`** — skip if `is_error` (the API forbids images inside an error
-  result), if non-text content, or if below `min_chars` (default 6000). Otherwise
-  run the gate; if profitable, replace `content` with `[intro, image(s), factsheet]`.
+- **`tool_result`** — skip if it's on the final (live) message (the fresh output the
+  model must act on this turn), if `is_error` (the API forbids images inside an error
+  result), if non-text content, or if below `min_chars` (default 6000). Otherwise run
+  the gate; if profitable, replace `content` with `[intro, image(s), factsheet]`.
 - **`text`** — never in the final message (that's the live prompt). Otherwise same
   threshold + gate; on success emit `[intro, image(s), factsheet]`, moving any
   `cache_control` onto the last emitted block.
@@ -94,6 +95,12 @@ first user message, and leaves the dynamic text in `system`.
   request proceeds.
 - Telemetry writes are best-effort and never raise into the request path.
 - SSE bytes are relayed verbatim; only a copy is parsed.
+- A transformed request rejected by the API (`400`/`413`, e.g. too many/too-large
+  images) → the caller's original bytes are re-forwarded so the turn still completes.
+- A false-positive safety `refusal` on an allowlisted model → transparently re-served
+  by `OPTC_FALLBACK` (server-side fallback) rather than failing the turn.
+- Savings are recorded only on a successful turn (`status == 200`) that reported usage;
+  a failed, unparsed, or refused turn logs `null`, never a fabricated cut.
 
 ## Configuration (`OPTC_*` env, overridden by CLI flags)
 
@@ -108,7 +115,8 @@ first user message, and leaves the dynamic text in `system`.
 | `OPTC_IMAGE_SYSTEM` | `--image-system` | `false` | also image the static system slab |
 | `OPTC_ENABLED` | `--disabled` | `true` | master switch |
 | `OPTC_LOG` | `--log` | `~/.opticompress/events.jsonl` | telemetry path |
-| `ANTHROPIC_API_KEY` | `--api-key` | (forward client's) | optional injected key |
+| `OPTC_FALLBACK` | `--fallback` / `--no-fallback` | `claude-opus-4-8` | model that re-serves a request when the allowlisted model returns a safety `refusal`; `off` disables |
+| `ANTHROPIC_API_KEY` | (env) | (forward client's) | key injected into upstream requests when the client sends none — env only for `proxy` (`render`/`bench` also take `--api-key`) |
 
 ## Tests
 
@@ -116,6 +124,8 @@ first user message, and leaves the dynamic text in `system`.
 uv pip install -e '.[dev]' && pytest -q
 ```
 
-40 tests cover the cost math, deterministic rendering, the factsheet, the transform
-(including cache-safety and the safety rules), the proxy (passthrough, SSE relay,
-fail-safe) against a mock upstream, and the savings accounting.
+The suite covers the cost math, deterministic rendering, the factsheet, the transform
+(including cache-safety, the safety rules, and the live-turn guard), the proxy
+(passthrough, SSE relay, fail-safe, the refusal fallback, transformed-request retry,
+and the empty-tap / warm savings guards) against a mock upstream, and the savings
+accounting.
