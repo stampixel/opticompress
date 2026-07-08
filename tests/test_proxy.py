@@ -131,6 +131,7 @@ def test_transform_error_falls_back_to_original(tmp_path, monkeypatch):
         r = c.post("/v1/messages", json=_bulky_body())
     assert r.status_code == 200
     assert not _has_image(rec["body"])  # original forwarded despite the transform error
+    assert "fallbacks" not in rec["body"]  # and no fallback injection — bytes unchanged
 
 
 def test_arbitrary_path_passthrough(tmp_path):
