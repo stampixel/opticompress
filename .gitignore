@@ -17,6 +17,10 @@ venv/
 # Runtime telemetry (lives in ~/.opticompress by default; ignore any local copy)
 events.jsonl
 
+# Local secrets — never commit
+.env
+.env.*
+
 # NOTE: bundled fonts (assets/fonts/*.bdf, *.pil, *.pbm) and generated site assets
 # (site/assets/*) are intentionally tracked.
 .gstack/
