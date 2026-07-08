@@ -279,8 +279,11 @@ async def _finalize(tele, cfg, info, orig_body, tap, baseline_task, status, star
         "unknown_static_tags": info.unknown_static_tags,
         "passthrough_reasons": info.passthrough_reasons,
     }
-    # Refusals emit ~no output and would look artificially cheap — exclude from savings.
-    if tap.stop_reason == "refusal":
+    # Only trust savings when the turn actually succeeded and reported usage. A failed
+    # turn (non-200), an unparsed body (empty tap), or a refusal would otherwise log
+    # token_cut = baseline - 0 = baseline — a fabricated "win" on a turn that didn't work.
+    trustworthy = status == 200 and actual_total > 0 and tap.stop_reason != "refusal"
+    if not trustworthy:
         row["token_cut"] = None
         row["effective_savings_tokens"] = None
     tele.log(row)

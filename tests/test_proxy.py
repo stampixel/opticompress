@@ -16,6 +16,20 @@ SSE = [
     b"event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
 ]
 
+# A 200 stream carrying no usage block at all — the empty-tap case.
+SSE_NO_USAGE = [
+    b'event: message_start\ndata: {"type":"message_start","message":{}}\n\n',
+    b'event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"}}\n\n',
+    b"event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
+]
+
+# A 200 stream that read cache (warm turn).
+SSE_WARM = [
+    b'event: message_start\ndata: {"type":"message_start","message":{"usage":{"input_tokens":100,"cache_creation_input_tokens":0,"cache_read_input_tokens":5000,"output_tokens":1}}}\n\n',
+    b'event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":20}}\n\n',
+    b"event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
+]
+
 
 def _make_upstream(record, sse=None, reject_images=False):
     sse = SSE if sse is None else sse
@@ -185,3 +199,16 @@ def test_rejected_transform_retries_original(tmp_path):
     assert len(rec["bodies"]) == 2
     assert _has_image(rec["bodies"][0])       # first attempt: the imaged request (rejected 413)
     assert not _has_image(rec["bodies"][1])   # retry: the caller's original text
+
+
+def test_no_savings_when_usage_missing(tmp_path):
+    # A 200 response with no usage block must NOT log a fabricated token_cut.
+    log = tmp_path / "events.jsonl"
+    rec = {}
+    cfg = Config(models=("claude-fable-5",), upstream="http://up", log_path=str(log))
+    with _client(cfg, rec, sse=SSE_NO_USAGE) as c:
+        c.post("/v1/messages", json=_bulky_body(), headers={"x-api-key": "sk-test"})
+    rows = [json.loads(x) for x in log.read_text().splitlines() if x.strip()]
+    msg = next(r for r in rows if r.get("event") == "messages")
+    assert msg["token_cut"] is None
+    assert msg["effective_savings_tokens"] is None
