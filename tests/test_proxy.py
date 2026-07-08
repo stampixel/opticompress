@@ -17,13 +17,19 @@ SSE = [
 ]
 
 
-def _make_upstream(record):
+def _make_upstream(record, sse=None, reject_images=False):
+    sse = SSE if sse is None else sse
+
     async def messages(request):
-        record["body"] = await request.json()
+        b = await request.json()
+        record.setdefault("bodies", []).append(b)
+        record["body"] = b
         record["headers"] = {k.lower(): v for k, v in request.headers.items()}
+        if reject_images and _has_image(b):
+            return JSONResponse({"type": "error", "error": {"type": "request_too_large"}}, status_code=413)
 
         async def gen():
-            for part in SSE:
+            for part in sse:
                 yield part
 
         return StreamingResponse(gen(), media_type="text/event-stream")
@@ -44,8 +50,8 @@ def _make_upstream(record):
     )
 
 
-def _client(cfg, record):
-    upstream = httpx.AsyncClient(transport=httpx.ASGITransport(app=_make_upstream(record)))
+def _client(cfg, record, **upstream_kw):
+    upstream = httpx.AsyncClient(transport=httpx.ASGITransport(app=_make_upstream(record, **upstream_kw)))
     return TestClient(build_app(cfg, client=upstream))
 
 
@@ -167,3 +173,15 @@ def test_fallback_can_be_disabled(tmp_path):
     with _client(cfg, rec) as c:
         c.post("/v1/messages", json=_bulky_body(), headers={"x-api-key": "sk-test"})
     assert "fallbacks" not in rec["body"]
+
+
+def test_rejected_transform_retries_original(tmp_path):
+    rec = {}
+    cfg = Config(models=("claude-fable-5",), upstream="http://up", log_path=str(tmp_path / "events.jsonl"))
+    with _client(cfg, rec, reject_images=True) as c:
+        r = c.post("/v1/messages", json=_bulky_body(),
+                   headers={"x-api-key": "sk-test", "anthropic-version": "2023-06-01"})
+    assert r.status_code == 200 and "message_stop" in r.text   # rescued, not a failed turn
+    assert len(rec["bodies"]) == 2
+    assert _has_image(rec["bodies"][0])       # first attempt: the imaged request (rejected 413)
+    assert not _has_image(rec["bodies"][1])   # retry: the caller's original text
