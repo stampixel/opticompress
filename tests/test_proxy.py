@@ -139,3 +139,30 @@ def test_arbitrary_path_passthrough(tmp_path):
     with _client(cfg, rec) as c:
         r = c.get("/v1/models")
     assert r.status_code == 200 and r.json()["path"] == "/v1/models"
+
+
+def test_injects_refusal_fallback_for_allowlisted(tmp_path):
+    rec = {}
+    cfg = Config(models=("claude-fable-5",), upstream="http://up", log_path=str(tmp_path / "events.jsonl"))
+    with _client(cfg, rec) as c:
+        c.post("/v1/messages", json=_bulky_body(),
+               headers={"x-api-key": "sk-test", "anthropic-version": "2023-06-01"})
+    assert rec["body"].get("fallbacks") == [{"model": "claude-opus-4-8"}]
+    assert "server-side-fallback-2026-06-01" in rec["headers"].get("anthropic-beta", "")
+
+
+def test_no_fallback_for_disallowed_model(tmp_path):
+    rec = {}
+    cfg = Config(models=("claude-fable-5",), upstream="http://up", log_path=str(tmp_path / "events.jsonl"))
+    with _client(cfg, rec) as c:
+        c.post("/v1/messages", json=_bulky_body(model="claude-3-5-haiku-latest"))
+    assert "fallbacks" not in rec["body"]  # non-allowlisted passes through untouched
+
+
+def test_fallback_can_be_disabled(tmp_path):
+    rec = {}
+    cfg = Config(models=("claude-fable-5",), upstream="http://up",
+                 log_path=str(tmp_path / "events.jsonl"), fallback_model=None)
+    with _client(cfg, rec) as c:
+        c.post("/v1/messages", json=_bulky_body(), headers={"x-api-key": "sk-test"})
+    assert "fallbacks" not in rec["body"]

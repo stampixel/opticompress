@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from dataclasses import replace
 
 from . import __version__
 from .config import Config
@@ -198,9 +199,13 @@ def _cmd_proxy(args) -> int:
         image_system=(True if args.image_system else None),
         enabled=(False if args.disabled else None),
     )
+    if args.no_fallback:
+        cfg = replace(cfg, fallback_model=None)
+    elif args.fallback:
+        cfg = replace(cfg, fallback_model=args.fallback)
     app = build_app(cfg)
     base = f"http://{cfg.host}:{cfg.port}"
-    state = "imaging OFF (passthrough)" if not cfg.imaging_enabled else f"models={','.join(cfg.models)} cell={cfg.cell}"
+    state = "imaging OFF (passthrough)" if not cfg.imaging_enabled else f"models={','.join(cfg.models)} cell={cfg.cell} fallback={cfg.fallback_model or 'off'}"
     print(f"opticompress proxy on {base}  [{state}]")
     print(f"log: {cfg.resolved_log_path}\n")
     print("Run Claude Code against it:\n")
@@ -255,6 +260,8 @@ def _build_parser() -> argparse.ArgumentParser:
     pp.add_argument("--image-system", action="store_true", help="also image the static system prompt (opt-in)")
     pp.add_argument("--disabled", action="store_true", help="run as a plain passthrough proxy")
     pp.add_argument("--log", help="telemetry JSONL path")
+    pp.add_argument("--fallback", help="model that serves a request if the allowlisted model returns a safety refusal (default claude-opus-4-8)")
+    pp.add_argument("--no-fallback", action="store_true", help="disable the server-side refusal fallback")
     pp.set_defaults(func=_cmd_proxy)
 
     return p

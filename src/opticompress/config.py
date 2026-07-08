@@ -22,6 +22,14 @@ def _models(value) -> tuple[str, ...] | None:
     return tuple(p.strip() for p in str(value).split(",") if p.strip())
 
 
+def _fallback(value) -> str | None:
+    """Refusal-fallback model. Unset -> default; 'off'/'none'/'' -> disabled."""
+    if value is None:
+        return "claude-opus-4-8"
+    v = str(value).strip()
+    return None if v.lower() in ("off", "none", "") else v
+
+
 @dataclass(frozen=True)
 class Config:
     host: str = "127.0.0.1"
@@ -34,6 +42,7 @@ class Config:
     image_system: bool = False
     log_path: str = "~/.opticompress/events.jsonl"
     api_key: str | None = None
+    fallback_model: str | None = "claude-opus-4-8"
 
     @classmethod
     def from_env(cls, env: dict | None = None) -> "Config":
@@ -49,6 +58,7 @@ class Config:
             image_system=_bool(e.get("OPTC_IMAGE_SYSTEM"), False),
             log_path=e.get("OPTC_LOG", "~/.opticompress/events.jsonl"),
             api_key=e.get("ANTHROPIC_API_KEY"),
+            fallback_model=_fallback(e.get("OPTC_FALLBACK")),
         )
 
     def merge(self, **overrides) -> "Config":
