@@ -1,58 +1,45 @@
 {
   "model": "claude-fable-5",
-  "measured": false,
+  "measured": true,
   "rows": [
     {
       "cell": "5x8",
       "cols": 513,
       "rows_per_page": 181,
       "pages": 1,
-      "source_chars": 62593,
-      "dropped": 23,
-      "image_tokens": 3312,
-      "chars_per_image_token": 18.89885265700483,
-      "text_tokens": 16094.954213466184,
-      "text_measured": false,
-      "ratio": 4.859587624838824
+      "source_chars": 68213,
+      "dropped": 30,
+      "image_tokens": 3588,
+      "chars_per_image_token": 19.01142697881828,
+      "text_tokens": 27274.0,
+      "text_measured": true,
+      "ratio": 7.601449275362318
     },
     {
       "cell": "8x16",
       "cols": 321,
       "rows_per_page": 90,
       "pages": 3,
-      "source_chars": 62593,
-      "dropped": 23,
-      "image_tokens": 10396,
-      "chars_per_image_token": 6.020873412851096,
-      "text_tokens": 16094.954213466184,
-      "text_measured": false,
-      "ratio": 1.5481872079132535
+      "source_chars": 68213,
+      "dropped": 30,
+      "image_tokens": 11408,
+      "chars_per_image_token": 5.979400420757363,
+      "text_tokens": 27274.0,
+      "text_measured": true,
+      "ratio": 2.3907784011220197
     },
     {
       "cell": "12x24",
       "cols": 214,
       "rows_per_page": 60,
-      "pages": 5,
-      "source_chars": 62593,
-      "dropped": 23,
-      "image_tokens": 23368,
-      "chars_per_image_token": 2.6785775419376927,
-      "text_tokens": 16094.954213466184,
-      "text_measured": false,
-      "ratio": 0.6887604507645577
-    },
-    {
-      "cell": "16x32",
-      "cols": 160,
-      "rows_per_page": 45,
-      "pages": 9,
-      "source_chars": 62593,
-      "dropped": 23,
-      "image_tokens": 41676,
-      "chars_per_image_token": 1.5018955753911123,
-      "text_tokens": 16094.954213466184,
-      "text_measured": false,
-      "ratio": 0.3861923940269264
+      "pages": 6,
+      "source_chars": 68213,
+      "dropped": 30,
+      "image_tokens": 25484,
+      "chars_per_image_token": 2.676699105320986,
+      "text_tokens": 27274.0,
+      "text_measured": true,
+      "ratio": 1.0702401506827814
     }
   ]
 }
