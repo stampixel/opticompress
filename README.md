@@ -133,18 +133,18 @@ than taking the README's word for it.
 ## Does it actually save anything?
 
 That depends entirely on how dense you go. Here's a sweep over opticompress's own source
-(~66k characters of dense Python) on Fable 5, with **both sides measured** through Anthropic's
-`count_tokens` endpoint (the plain-text baseline is 26,391 tokens):
+(~68k characters of dense Python) on Fable 5, with **both sides measured** through Anthropic's
+`count_tokens` endpoint (the plain-text baseline is 27,274 tokens):
 
 ```
 cell    pages  img_tok  chars/tok   ratio vs text
 -------------------------------------------------
-5x8         1     3412       19.2        7.7x
-8x16        3    10962        6.0        2.4x
-12x24       6    24587        2.7        1.1x   <- barely beats text; bigger cells lose
+5x8         1     3588       19.0        7.6x
+8x16        3    11408        6.0        2.4x
+12x24       6    25484        2.7        1.1x   <- barely beats text; bigger cells lose
 ```
 
-At **5×8**, one image carries ~19 characters per visual token — about **7.7× cheaper than the
+At **5×8**, one image carries ~19 characters per visual token — about **7.6× cheaper than the
 same text** on dense code. Push the font up to a size you'd read verbatim and the ratio
 collapses (12×24 is already only 1.1×): that crossover is the DeepSeek-OCR compression/fidelity
 tradeoff, measured against Claude's own tokenizer. Note this is *dense code*, the favorable
@@ -162,7 +162,7 @@ asking the model to read each value back:
 | Fable 5 (default) | 5/5 | 5/5 | 5/5 |
 | Opus 4.8 (opt-in) | 4/5 | 5/5 | 5/5 |
 
-So on the default Fable 5 + 5×8, the dense render was both ~7.7× cheaper **and** read back
+So on the default Fable 5 + 5×8, the dense render was both ~7.6× cheaper **and** read back
 correctly here; Opus misreads the densest cell, which is why it's opt-in. Two honest caveats:
 this is a small spot check (n=5 facts, one corpus, run-to-run variance), and it measures
 **gist, not verbatim** — zero-redundancy strings (hashes, long IDs) still get silently

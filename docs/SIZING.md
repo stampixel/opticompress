@@ -66,22 +66,22 @@ budget), so small inputs aren't billed for empty pixels.
 - **Line-preserving (`--no-reflow` / `reflow=False`):** one source line per row.
   Higher fidelity, lower density; useful when line structure matters.
 
-## Density table (measured on ~66k chars of dense Python, high-res tier)
+## Density table (measured on ~68k chars of dense Python, high-res tier)
 
 Both the image and text sides are measured through Anthropic's `count_tokens`
-(reproduce with `optc bench --count-tokens`); the plain-text baseline is 26,391 tokens.
+(reproduce with `optc bench --count-tokens`); the plain-text baseline is 27,274 tokens.
 
 | cell | cols | rows/pg | pages | image tokens | src chars / image token | text tokens | ratio |
 |---|---|---|---|---|---|---|---|
-| 5×8 | 513 | 181 | 1 | 3,412 | **19.2** | 26,391 | **7.7×** |
-| 8×16 | 321 | 90 | 3 | 10,962 | 6.0 | 26,391 | 2.4× |
-| 12×24 | 214 | 60 | 6 | 24,587 | 2.7 | 26,391 | 1.1× — barely beats text |
+| 5×8 | 513 | 181 | 1 | 3,588 | **19.0** | 27,274 | **7.6×** |
+| 8×16 | 321 | 90 | 3 | 11,408 | 6.0 | 27,274 | 2.4× |
+| 12×24 | 214 | 60 | 6 | 25,484 | 2.7 | 27,274 | 1.1× — barely beats text |
 
 Measured on dense code — the favorable case. Sparse prose (~3.5 chars/text-token)
 compresses far less and often loses, which is what the profitability gate exists for.
 
 **Why 5×8 wins and big cells lose.** At 5×8, ~19 source chars ride on each visual
-token — well above dense code's measured ~2.5 chars/text-token, so the image is ~7.7×
+token — well above dense code's measured ~2.5 chars/text-token, so the image is ~7.6×
 cheaper. Grow the glyphs and each visual token carries fewer chars until the image
 costs more than the text (12×24 is already only 1.1×). The crossover is exactly the
 fidelity/compression tradeoff: bigger glyphs are more legible but cost more per
