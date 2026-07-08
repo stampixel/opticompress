@@ -208,6 +208,18 @@ async def handle_messages(request: Request) -> StreamingResponse:
         )
 
     resp = await _stream_upstream(client, "POST", f"{cfg.upstream}/v1/messages", fwd_headers, forward)
+    # If the transformed (imaged) request is rejected for what we did to it — too
+    # large (413) or malformed (400) — fall back to the caller's original bytes so the
+    # turn still succeeds. (429/5xx are upstream conditions; retrying the larger text
+    # body wouldn't help, so those pass through as-is.)
+    if compressed and resp.status_code in (400, 413):
+        await resp.aclose()
+        if baseline_task is not None:
+            baseline_task.cancel()
+            baseline_task = None
+        tele.log({"event": "transformed_rejected", "status": resp.status_code, "model": body.get("model")})
+        compressed = False
+        resp = await _stream_upstream(client, "POST", f"{cfg.upstream}/v1/messages", up_headers, raw)
     is_sse = "text/event-stream" in resp.headers.get("content-type", "")
     encoded = bool(resp.headers.get("content-encoding"))
     tap = _UsageTap()
