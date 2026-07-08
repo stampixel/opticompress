@@ -157,6 +157,7 @@ async def handle_messages(request: Request) -> StreamingResponse:
     info = None
     compressed = False
     out_body = None
+    transform_ok = True
     allow = isinstance(body, dict) and cfg.allows_model(body.get("model"))
     if allow:
         try:
@@ -168,16 +169,19 @@ async def handle_messages(request: Request) -> StreamingResponse:
                 out_body = result.body
                 compressed = True
         except Exception:
+            transform_ok = False
             info = None
             tele.log({"event": "transform_error", "model": body.get("model")})
 
     # Server-side refusal fallback. Fable-class models can return a false-positive
     # safety `refusal` on benign content (infra/security code); without a fallback
     # that turn just fails. Inject it for every allowlisted request (imaged or not:
-    # the classifier fires on content, not modality). Never mutates `body`, so the
-    # count_tokens baseline still probes the true text counterfactual.
+    # the classifier fires on content, not modality). Skipped when the transform
+    # threw, so the "forward the original bytes unchanged on error" guarantee holds.
+    # Never mutates `body`, so the count_tokens baseline still probes the true
+    # text counterfactual.
     fallback_on = False
-    if allow and cfg.fallback_model and body.get("model") != cfg.fallback_model:
+    if allow and transform_ok and cfg.fallback_model and body.get("model") != cfg.fallback_model:
         base = out_body if out_body is not None else body
         if "fallbacks" not in base:
             base = {**base, "fallbacks": [{"model": cfg.fallback_model}]}
